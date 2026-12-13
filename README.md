@@ -54,6 +54,6 @@ The exit code is non-zero when anything is red — that is what lets a push, a b
 
 ## Rules that stay
 
-- A row is `REAL` only when a live check proves it **and** that check has been seen red once.
+- A row is `REAL` only when its check was **green in the last run**. The page reads `gate/.runs/last-run.json`; a filled box in a list can never make a row real. Being seen to fail once is not tracked by the tool yet — a green row means \u201cgreen today\u201d.
 - Nothing is ever guessed into the lists — every row comes from the code or from the screen.
 - The gate blocks the ship. It never submits, never deploys, never spends.
