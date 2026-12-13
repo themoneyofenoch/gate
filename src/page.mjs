@@ -11,21 +11,16 @@
  *
  * Every row carries one of the ten faces, and one verdict: REAL / FAKE / UNTESTED.
  */
-import { readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { MARKS } from './marks.mjs'
 import { proofsFile, readProofs } from './proofs.mjs'
+import { FACES } from './faces.mjs'
+import { readFirst } from './lists.mjs'
 
 const ROOT = process.cwd()
 const cfg = JSON.parse(readFileSync(path.join(ROOT, 'gate.config.json'), 'utf8'))
-const read = (p, fallback) => {
-  if (!p) return fallback
-  for (const candidate of [p, path.basename(p), path.join('lists', path.basename(p)), path.join('gate', p)]) {
-    const full = path.join(ROOT, candidate)
-    if (existsSync(full)) return JSON.parse(readFileSync(full, 'utf8'))
-  }
-  return fallback
-}
+const read = (p, fallback) => readFirst(ROOT, p, fallback)
 
 const actions = read(cfg.lists?.actions, [])
 const rules = read(cfg.lists?.rules, [])
@@ -33,19 +28,6 @@ const systems = read(cfg.lists?.systems, [])
 const last = read(path.join(cfg.reportDir ?? 'gate/.runs', 'last-run.json'), null)
 const proofs = readProofs(proofsFile(cfg, ROOT))
 const day = (s) => (s ? String(s).slice(0, 10) : '—')
-
-const FACES = [
-  ['action', 'What she taps', 'every control on every screen'],
-  ['reaction', 'What must come back', 'the match, the badge, the other phone'],
-  ['system', 'What runs alone', 'order on Discover, who is hidden'],
-  ['saving', 'What survives', 'profile, photos, switches, session'],
-  ['permission', 'Who may', 'sign-in, block, report, delete, premium gate'],
-  ['time', 'What time changes', '7-day return, expiry, midnight reset'],
-  ['money', 'What is charged', 'price, purchase, restore, refund'],
-  ['words', 'What it says back', 'errors, notices, emails'],
-  ['look', 'How it looks', 'layout, colours, safe area, portrait'],
-  ['speed', 'How fast', 'open, scroll, send'],
-]
 
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))

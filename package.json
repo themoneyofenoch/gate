@@ -23,6 +23,7 @@
     "gate": "node src/runner.mjs",
     "page": "node src/page.mjs",
     "hook": "node src/hook.mjs",
-    "test": "node test/ledger.mjs"
+    "lint": "node src/lint.mjs",
+    "test": "node test/ledger.mjs && node test/lint.mjs"
   }
 }

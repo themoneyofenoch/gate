@@ -33,6 +33,7 @@ A check that has never been seen to fail proves nothing. That is the whole rule.
 2. `cp gate.config.example.json gate.config.json` and fill it in: the app name, its API base, how a check mints a throwaway member.
 3. Write one check per family in `gate/checks/` — copy `checks/example.mjs` and change it. A check is a small script that prints one line per rule and exits non-zero when one is red.
 4. `node src/runner.mjs` for the verdict, `node src/page.mjs` for the page.
+5. `node src/lint.mjs` after editing a list — it refuses a duplicate id, a face outside the ten, a check file that is not there, and a row that says REAL with no proof behind it.
 
 ## What a check looks like
 
@@ -57,6 +58,10 @@ The exit code is non-zero when anything is red — that is what lets a push, a b
 ## Refuse the push
 
 `node src/hook.mjs install` writes a `pre-push` hook that runs the gate from the repo root and stops the push when anything is red. `status` says whether it is there; `remove` takes it out. It never touches another hook that was already there. `GATE_SKIP=1 git push` skips it once, out loud.
+
+## Lint the lists
+
+`node src/lint.mjs` reads the three lists and refuses a lie: a row with no id, a duplicate id, a face that is not one of the ten, a verdict that is not `REAL` / `FAKE` / `UNTESTED`, a `check` naming a file that is not there, and a row that says `REAL` while its check has no proof in `proofs.json`. `--json` prints the same for a machine. It exits non-zero, so a push or a build can be refused on it.
 
 ## Rules that stay
 
