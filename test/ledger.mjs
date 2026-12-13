@@ -6,7 +6,7 @@
  * page is only allowed to say REAL when a red run is behind the green one.
  * Every run happens in a temp folder; no real app is touched.
  */
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -98,6 +98,31 @@ ok(r.status === 1, 'a check that breaks again is red again')
 r = page()
 ok(realCount() === 0, 'a proved check that is red now cannot say REAL', 'real=' + realCount())
 ok(html().includes('verdict: <b>FAKE</b>'), 'its row is FAKE')
+
+// hook — a red gate refuses the push
+spawnSync('git', ['init', '-q'], { cwd: app })
+const hookCmd = (...args) =>
+  spawnSync(process.execPath, [path.join(SRC, 'hook.mjs'), ...args], { cwd: app, encoding: 'utf8' })
+const hookFile = path.join(app, '.git/hooks/pre-push')
+const push = (env = {}) =>
+  spawnSync('sh', [hookFile], { cwd: app, encoding: 'utf8', env: { ...process.env, ...env } })
+
+let inst = hookCmd('install')
+ok(inst.status === 0, 'the hook installs', (inst.stderr || '').trim())
+ok(existsSync(hookFile), 'a pre-push hook file is there')
+ok((statSync(hookFile).mode & 0o111) !== 0, 'the hook is executable')
+
+// red.mjs is still red from the step above
+let p = push()
+ok(p.status === 1, 'a red gate refuses the push', 'exit=' + p.status)
+green('red.mjs')
+p = push()
+ok(p.status === 0, 'a green gate lets the push through', 'exit=' + p.status)
+red('red.mjs')
+p = push({ GATE_SKIP: '1' })
+ok(p.status === 0, 'GATE_SKIP=1 skips it once, out loud', (p.stdout || '').trim())
+inst = hookCmd('remove')
+ok(!existsSync(hookFile), 'the hook removes cleanly')
 
 rmSync(app, { recursive: true, force: true })
 console.log('')

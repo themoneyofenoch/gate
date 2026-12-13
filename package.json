@@ -22,6 +22,7 @@
   "scripts": {
     "gate": "node src/runner.mjs",
     "page": "node src/page.mjs",
+    "hook": "node src/hook.mjs",
     "test": "node test/ledger.mjs"
   }
 }

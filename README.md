@@ -54,6 +54,10 @@ The exit code is non-zero when anything is red — that is what lets a push, a b
 
 `node src/page.mjs` writes one HTML file from the three lists, the last run and the proof file: searchable, filterable, with the ten faces and the four marks. Each row carries an evidence line — `seen red 2026-12-13, green since 2026-12-13` or `green today, never seen red`.
 
+## Refuse the push
+
+`node src/hook.mjs install` writes a `pre-push` hook that runs the gate from the repo root and stops the push when anything is red. `status` says whether it is there; `remove` takes it out. It never touches another hook that was already there. `GATE_SKIP=1 git push` skips it once, out loud.
+
 ## Rules that stay
 
 - A row is `REAL` only when its check was **green in the last run** and **has a red run behind it** in `gate/proofs.json`. A green check that has never gone red stays 🟡 \u201cnever tried\u201d — it proves nothing yet.
