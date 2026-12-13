@@ -15,6 +15,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { FACE_NAMES } from './faces.mjs'
 import { readFirst } from './lists.mjs'
+import { controlsIn } from './controls.mjs'
 import { proofsFile, readProofs } from './proofs.mjs'
 
 const ROOT = process.cwd()
@@ -91,6 +92,28 @@ for (const [name, file] of LISTS) {
       }
     }
   }
+}
+
+// A screen full of controls with no row is a hole a person can walk through.
+const scan = Array.isArray(cfg.scan) ? cfg.scan : ['src']
+const controls = controlsIn(ROOT, scan)
+const whereText = rows_where()
+function rows_where() {
+  const all = []
+  for (const [, file] of LISTS) {
+    let rows
+    try {
+      rows = readFirst(ROOT, file, null)
+    } catch {
+      continue
+    }
+    for (const r of rows ?? []) all.push(String(r?.where ?? ''))
+  }
+  return all
+}
+for (const c of controls) {
+  const named = whereText.some((w) => w.includes(c.file))
+  if (!named) red('actions', c.file, 'has ' + c.controls + ' control(s) and no row in the lists')
 }
 
 if (asJson) {
