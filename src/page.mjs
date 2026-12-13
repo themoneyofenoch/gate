@@ -27,6 +27,8 @@ const rules = read(cfg.lists?.rules, [])
 const systems = read(cfg.lists?.systems, [])
 const last = read(path.join(cfg.reportDir ?? 'gate/.runs', 'last-run.json'), null)
 const proofs = readProofs(proofsFile(cfg, ROOT))
+const queue = read(path.join(path.dirname(cfg.reportDir ?? 'gate/.runs'), 'queue.json'), { items: [] })
+const qItems = Array.isArray(queue?.items) ? queue.items : []
 const day = (s) => (s ? String(s).slice(0, 10) : '—')
 
 const esc = (s) =>
@@ -113,6 +115,32 @@ const run = last
   ? `<div class="counts"><div class="box good"><b>${last.green}</b><span>${MARKS.ran} green</span></div><div class="box bad"><b>${last.red}</b><span>red</span></div></div><p class="fc">last run ${esc(last.at)}</p>`
   : `<p class="fc">the gate has not run yet — run <code>node src/runner.mjs</code></p>`
 
+const todo = qItems.length
+  ? qItems
+      .map(
+        (it, i) =>
+          `<article class="row todo"><div class="rn">${i + 1}. <b>${esc(it.rule)}</b></div>` +
+          `<div class="m"><span>expected</span>${esc(it.expected)}</div>` +
+          `<div class="m"><span>got now</span>${esc(it.got)}</div>` +
+          `<div class="m"><span>check</span>${esc(it.check)}</div>` +
+          (it.rows?.length ? `<div class="m"><span>rows</span>${esc(it.rows.join(', '))}</div>` : '') +
+          `</article>`,
+      )
+      .join('\n')
+  : '<p class="fc">The queue is empty — nothing red and nothing dead.</p>'
+
+const provedList = Object.entries(proofs.checks ?? {}).filter(([, v]) => v?.provedAt)
+const done = provedList.length
+  ? provedList
+      .map(
+        ([file, v]) =>
+          `<article class="row done"><div class="rn">${MARKS.real} <b>${esc(file)}</b></div>` +
+          `<div class="m"><span>seen red</span>${esc(String(v.firstRed ?? '').slice(0, 10) || '—')}</div>` +
+          `<div class="m"><span>green after</span>${esc(String(v.provedAt).slice(0, 10))}</div></article>`,
+      )
+      .join('\n')
+  : '<p class="fc">Nothing is proved yet — no check has been seen red and then green.</p>'
+
 const doc = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(cfg.app)} — the Gate</title><style>
 :root{--pink:#F25495;--ink:#1B181C;--body:#4A4A4A;--chip:#FFE8F1;--grey:#8A8A8A;--ok:#2FA36B;--bad:#E5484D}
@@ -133,12 +161,19 @@ input{flex:1 1 240px;padding:11px 14px;border:0;border-radius:12px;background:va
 <p class="sub">Every button, every rule and every system in this app, with what enforces it and what proves it. A row is REAL only when its check was green in the last run and had been seen red once before that. Green today but never seen red stays \u201cnever tried\u201d — a green line that has never gone red proves nothing.</p>
 <div class="counts"><div class="box"><b>${rows.length}</b><span>entries</span></div><div class="box good"><b>${count('REAL')}</b><span>real</span></div><div class="box bad"><b>${count('FAKE')}</b><span>dead behind</span></div><div class="box"><b>${count('UNTESTED')}</b><span>never tried</span></div><div class="box"><b>${greenOnly}</b><span>green today, not proved</span></div></div>
 ${run}
-<div class="controls"><input id="q" placeholder="search a button, a rule, a route…"><button class="vf sel" data-v="">all</button><button class="vf" data-v="REAL">real</button><button class="vf" data-v="FAKE">dead</button><button class="vf" data-v="UNTESTED">never tried</button></div>
-${cards}
+<div class="controls"><button class="vf tab sel" data-tab="rows">buttons</button><button class="vf tab" data-tab="todo">to do (${qItems.length})</button><button class="vf tab" data-tab="done">done (${provedList.length})</button><input id="q" placeholder="search a button, a rule, a route…"><button class="vf" data-v="">all</button><button class="vf" data-v="REAL">real</button><button class="vf" data-v="FAKE">dead</button><button class="vf" data-v="UNTESTED">never tried</button></div>
+<div id="pane-rows">${cards}</div>
+<div id="pane-todo" class="hidden"><h2>To do — the queue, top first</h2><p class="fc">Each line is what must become true. The top one is the next piece of work.</p>${todo}</div>
+<div id="pane-done" class="hidden"><h2>Done — seen red, then green</h2><p class="fc">A check is only ever counted here after it has failed once.</p>${done}</div>
 <p class="foot">Built by the Gate. Every row was read out of the code or seen on the app; nothing here is guessed.</p></div>
 <script>const q=document.getElementById('q');let vf='';
 function apply(){const t=q.value.toLowerCase();document.querySelectorAll('.row').forEach(r=>{const okV=!vf||r.classList.contains(vf.toLowerCase());const okT=!t||r.textContent.toLowerCase().includes(t);r.classList.toggle('hidden',!(okV&&okT))});document.querySelectorAll('.face').forEach(s=>{s.classList.toggle('hidden',![...s.querySelectorAll('.row')].some(r=>!r.classList.contains('hidden')))})}
 q.addEventListener('input',apply);document.querySelectorAll('.vf').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.vf').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');vf=b.dataset.v;apply()}));
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');
+  const t=b.dataset.tab;
+  for (const pane of ['rows','todo','done']) document.getElementById('pane-'+pane).classList.toggle('hidden',pane!==t);
+}));
 </script></body></html>`
 
 const out = path.join(ROOT, cfg.page ?? 'gate/gate.html')
