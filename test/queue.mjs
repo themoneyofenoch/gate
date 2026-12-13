@@ -1,0 +1,111 @@
+#!/usr/bin/env node
+/**
+ * queue.mjs — every red becomes one item, with its target, and leaves when green.
+ */
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'src')
+let fails = 0
+const ok = (cond, label, detail = '') => {
+  console.log((cond ? '✅' : '❌') + ' ' + label + (detail ? ' — ' + detail : ''))
+  if (!cond) fails++
+}
+
+const app = mkdtempSync(path.join(tmpdir(), 'gate-queue-'))
+mkdirSync(path.join(app, 'checks'))
+mkdirSync(path.join(app, 'lists'))
+writeFileSync(
+  path.join(app, 'gate.config.json'),
+  JSON.stringify(
+    {
+      app: 'QueueTest',
+      checkDir: 'checks',
+      lists: { actions: 'lists/actions.json', rules: 'lists/rules.json', systems: 'lists/systems.json' },
+      reportDir: 'runs',
+      page: 'page.html',
+    },
+    null,
+    2,
+  ),
+)
+writeFileSync(
+  path.join(app, 'lists/actions.json'),
+  JSON.stringify(
+    [
+      { id: 'block-chat-menu', name: 'Block', proven: 'red1.mjs', face: 'action', verdict: 'REAL' },
+      { id: 'green-thing', name: 'Green', proven: 'green1.mjs', face: 'action', verdict: 'REAL' },
+    ],
+    null,
+    2,
+  ),
+)
+writeFileSync(path.join(app, 'lists/rules.json'), '[]')
+writeFileSync(path.join(app, 'lists/systems.json'), '[]')
+
+// one red line that names its target, one that does not
+const redCheck = () =>
+  writeFileSync(
+    path.join(app, 'checks/red1.mjs'),
+    [
+      "console.log('❌ block ends the pair for both — expected 403 blocked and chat gone, got 201 chat still there')",
+      "console.log('❌ silent rule broke')",
+      'process.exit(1)',
+      '',
+    ].join('\n'),
+  )
+const greenCheck = (file) => writeFileSync(path.join(app, 'checks', file), "console.log('✅ ok')\nprocess.exit(0)\n")
+
+const run = (...args) => spawnSync(process.execPath, [path.join(SRC, 'runner.mjs'), ...args], { cwd: app, encoding: 'utf8' })
+const queueCmd = (...args) => spawnSync(process.execPath, [path.join(SRC, 'queue.mjs'), ...args], { cwd: app, encoding: 'utf8' })
+// proofs.json and the queue sit beside .runs, so with reportDir 'runs' they are at the root
+const queue = () => JSON.parse(readFileSync(path.join(app, 'queue.json'), 'utf8'))
+const md = () => readFileSync(path.join(app, 'QUEUE.md'), 'utf8')
+
+redCheck()
+// a red check that no row names — it must sit behind the rows that do
+writeFileSync(
+  path.join(app, 'checks/lonely.mjs'),
+  [
+    "console.log('❌ nobody named this — expected it to work, got nothing')",
+    'process.exit(1)',
+    '',
+  ].join('\n'),
+)
+greenCheck('green1.mjs')
+let r = run()
+ok(r.status === 1, 'the run is red', 'exit=' + r.status)
+ok(r.stdout.includes('queue: 3 item(s)'), 'the runner writes the queue', '3 red lines')
+
+let q = queue()
+ok(q.items.length === 3, 'one item per red line', 'items=' + q.items.length)
+const first = q.items[0]
+ok(first.priority === 1, 'a row that claims REAL puts its item first', 'priority=' + first.priority)
+ok(first.rule === 'block ends the pair for both', 'the item carries the rule', first.rule)
+ok(first.expected === '403 blocked and chat gone', 'the item carries the target', first.expected)
+ok(first.got === '201 chat still there', 'the item carries what came back', first.got)
+ok(first.rows.join() === 'block-chat-menu', 'the item names the row riding on it', first.rows.join())
+const silent = q.items[1]
+ok(silent.expected.startsWith('not said'), 'a silent red is offered no target, and says so', silent.expected)
+ok(md().includes('Take the top one'), 'the markdown tells a Bot what to do', '')
+ok(q.items[2].check === 'lonely.mjs' && q.items[2].priority === 3, 'a red no row names sits last', q.items[2].check + ' p' + q.items[2].priority)
+
+const top = queueCmd('top')
+ok(top.status === 0 && top.stdout.includes('block ends the pair for both'), 'top prints the one to take first', top.stdout.trim())
+ok(top.stdout.includes('red1.mjs'), 'top says which check owns it')
+
+greenCheck('red1.mjs')
+greenCheck('lonely.mjs')
+r = run()
+q = queue()
+ok(q.items.length === 0, 'the item leaves when its check is green', 'items=' + q.items.length)
+ok(md().includes('nothing red'), 'the markdown says nothing is red')
+ok(!q.items.some((i) => i.check === 'green1.mjs'), 'a green check is never queued')
+
+rmSync(app, { recursive: true, force: true })
+console.log('')
+console.log(fails ? 'QUEUE TEST: RED — ' + fails + ' failed' : 'QUEUE TEST: GREEN — every red becomes work')
+process.exit(fails ? 1 : 0)

@@ -1,0 +1,130 @@
+#!/usr/bin/env node
+/**
+ * gate queue — the reds as work, each with a target.
+ *
+ *   node src/queue.mjs          rebuild gate/queue.json and gate/QUEUE.md
+ *   node src/queue.mjs top      print the one item to take first
+ *   node src/queue.mjs --json   the queue for a machine
+ *
+ * The runner writes the queue at the end of every run, so it always matches
+ * the last run. An item leaves the queue only when its check is green; a row
+ * turns REAL only when proofs.json has the red behind it.
+ */
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { readFirst } from './lists.mjs'
+
+const RED_LINE = /^❌\s+(.*?)\s+—\s+expected\s+(.*?),\s+got\s+(.*)$/
+const NAMED_CHECK = /([A-Za-z0-9._-]+\.mjs)/
+
+export const allRows = (root, cfg) => {
+  const read = (p) => {
+    try {
+      return readFirst(root, p, [])
+    } catch {
+      return []
+    }
+  }
+  return [...read(cfg.lists?.actions), ...read(cfg.lists?.rules), ...read(cfg.lists?.systems)]
+}
+
+// One item per red line. Priority: 1 when a row that claims REAL rides on it,
+// 2 when any row does, 3 when nothing in the lists names the check.
+export function itemsFrom({ rows = [], report = null } = {}) {
+  const riders = new Map()
+  for (const row of rows) {
+    const m = String(row?.check ?? '') + ' ' + String(row?.proven ?? '')
+    const named = m.match(NAMED_CHECK)
+    if (!named) continue
+    const list = riders.get(named[1]) ?? []
+    list.push({ id: row.id, claimed: row.verdict ?? null })
+    riders.set(named[1], list)
+  }
+
+  const items = []
+  for (const check of report?.checks ?? []) {
+    if (check.verdict !== 'RED') continue
+    const ride = riders.get(check.file) ?? []
+    for (const [i, raw] of (check.reasons ?? []).entries()) {
+      const m = String(raw).match(RED_LINE)
+      const rule = m ? m[1] : String(raw).replace(/^(❌|RED)\s*/, '')
+      const expected = m ? m[2] : 'not said — the check must say what should be true'
+      const got = m ? m[3] : 'see the run'
+      items.push({
+        id: check.file.replace(/\.mjs$/, '') + '#' + (i + 1),
+        check: check.file,
+        rule,
+        expected,
+        got,
+        rows: ride.map((r) => r.id),
+        priority: ride.some((r) => r.claimed === 'REAL') ? 1 : ride.length ? 2 : 3,
+      })
+    }
+  }
+  return items.sort((a, b) => a.priority - b.priority || a.check.localeCompare(b.check) || a.id.localeCompare(b.id))
+}
+
+export function queuePaths(root, cfg) {
+  const dir = path.join(root, path.dirname(cfg.reportDir ?? 'gate/.runs'))
+  return { dir, json: path.join(dir, 'queue.json'), md: path.join(dir, 'QUEUE.md') }
+}
+
+export function renderQueue({ app, at, items }) {
+  const lines = ['# Queue — ' + items.length + ' item(s)' + (items.length ? '' : ' — nothing red'), '', 'written ' + at + (app ? ' for ' + app : ''), '']
+  items.forEach((item, i) => {
+    lines.push(i + 1 + '. ' + item.rule + ' — expected ' + item.expected + ', got ' + item.got)
+    lines.push('   check ' + item.check + (item.rows.length ? ' · rows ' + item.rows.join(', ') : ' · no row names this check'))
+  })
+  if (items.length) lines.push('', 'Take the top one. It leaves the queue when its check is green again.')
+  return lines.join('\n') + '\n'
+}
+
+export function writeQueue(root, cfg, report, rows) {
+  const items = itemsFrom({ rows, report })
+  const at = report?.at ?? new Date().toISOString()
+  const paths = queuePaths(root, cfg)
+  mkdirSync(paths.dir, { recursive: true })
+  const body = { app: cfg.app ?? null, at, items }
+  writeFileSync(paths.json, JSON.stringify(body, null, 2) + '\n')
+  writeFileSync(paths.md, renderQueue({ app: cfg.app, at, items }))
+  return { items, ...paths }
+}
+
+// realpath both sides: /tmp is a symlink to /private/tmp on macOS
+const isMain =
+  process.argv[1] &&
+  (() => {
+    try {
+      return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+    } catch {
+      return false
+    }
+  })()
+if (isMain) {
+  const cmd = process.argv[2] ?? 'build'
+  const root = process.cwd()
+  const cfgPath = path.join(root, 'gate.config.json')
+  if (!existsSync(cfgPath)) {
+    console.error('gate queue: no gate.config.json here')
+    process.exit(2)
+  }
+  const cfg = JSON.parse(readFileSync(cfgPath, 'utf8'))
+  const report = readFirst(root, path.join(cfg.reportDir ?? 'gate/.runs', 'last-run.json'), null)
+  if (!report) {
+    console.error('gate queue: no last run — run node src/runner.mjs first')
+    process.exit(2)
+  }
+  const rows = allRows(root, cfg)
+  const out = writeQueue(root, cfg, report, rows)
+  if (cmd === 'top') {
+    const first = out.items[0]
+    console.log(first ? first.rule + ' — expected ' + first.expected + ', got ' + first.got + ' (' + first.check + ')' : 'queue: empty — nothing red')
+    process.exit(0)
+  }
+  if (process.argv.includes('--json')) {
+    console.log(JSON.stringify({ app: cfg.app ?? null, at: report.at, items: out.items }, null, 2))
+  } else {
+    process.stdout.write(renderQueue({ app: cfg.app, at: report.at, items: out.items }))
+  }
+}

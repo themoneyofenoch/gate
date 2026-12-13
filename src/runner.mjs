@@ -15,6 +15,7 @@ import { readFileSync, readdirSync, existsSync, mkdirSync, writeFileSync } from 
 import { spawn } from 'node:child_process'
 import path from 'node:path'
 import { fold, proofsFile, prune, readProofs, seed, writeProofs } from './proofs.mjs'
+import { allRows, writeQueue } from './queue.mjs'
 
 const ROOT = process.cwd()
 const CFG = path.join(ROOT, 'gate.config.json')
@@ -145,11 +146,13 @@ const before = existsSync(proofsAt) ? readProofs(proofsAt) : seed(dir)
 const proofs = prune(fold({ ...before, app: cfg.app }, fresh, at), allFiles)
 writeProofs(proofsAt, proofs)
 const provedCount = allFiles.filter((f) => proofs.checks[f]?.provedAt).length
+const queue = writeQueue(ROOT, cfg, report, allRows(ROOT, cfg))
 
 const redsNow = results.filter((r) => r.verdict === 'RED')
 console.log('')
 console.log('GATE — this run: ' + (results.length - redsNow.length) + ' green, ' + redsNow.length + ' red')
 console.log('       file now: ' + report.green + ' green, ' + report.red + ' red of ' + checks.length + ' check(s)' + (isFullRun ? ' (full run)' : ' (merged)'))
 console.log('       proved: ' + provedCount + ' of ' + allFiles.length + ' seen red once, then green — ' + proofsAt)
+console.log('       queue: ' + queue.items.length + ' item(s) → ' + queue.md)
 for (const r of redsNow) console.log('RED  ' + r.file)
 process.exit(redsNow.length ? 1 : 0)
