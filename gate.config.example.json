@@ -8,6 +8,7 @@
   },
   "reportDir": "gate/.runs",
   "page": "gate/gate.html",
+  "coverageAllow": "gate/coverage-allow.json",
   "apiBase": "https://example.invalid/api",
   "memberMint": "how a check mints a throwaway member, in plain words"
 }

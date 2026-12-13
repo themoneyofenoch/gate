@@ -62,6 +62,21 @@ export function itemsFrom({ rows = [], report = null } = {}) {
       })
     }
   }
+  // A dead row is work too: the member sees a control that promises something
+  // and nothing keeps the promise. Its target comes from the row's `expected`.
+  for (const row of rows) {
+    if (row?.verdict !== 'FAKE') continue
+    items.push({
+      id: String(row.id ?? 'row') + '#dead',
+      check: String(row.check ?? '') || 'no check yet',
+      rule: String(row.name ?? row.id ?? 'a dead row'),
+      expected: String(row.expected ?? 'not said — the row must carry what should be true'),
+      got: 'the screen only: nothing is saved and nothing is enforced',
+      rows: [String(row.id ?? '')],
+      priority: 1,
+    })
+  }
+
   return items.sort((a, b) => a.priority - b.priority || a.check.localeCompare(b.check) || a.id.localeCompare(b.id))
 }
 

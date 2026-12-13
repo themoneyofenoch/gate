@@ -29,6 +29,7 @@ writeFileSync(
       checkDir: 'checks',
       lists: { actions: 'lists/actions.json', rules: 'lists/rules.json', systems: 'lists/systems.json' },
       reportDir: 'runs',
+      coverageAllow: 'allow.json',
     },
     null,
     2,
@@ -36,6 +37,10 @@ writeFileSync(
 )
 writeFileSync(path.join(app, 'checks/ok.mjs'), 'process.exit(0)\n')
 writeFileSync(path.join(app, 'checks/second.mjs'), 'process.exit(0)\n')
+// one screen with controls, known-uncovered at first so the clean case passes
+mkdirSync(path.join(app, 'src'))
+writeFileSync(path.join(app, 'src/Screen.tsx'), 'export const S = () => <button onClick={go}>Go</button>\n')
+writeFileSync(path.join(app, 'allow.json'), JSON.stringify({ known: ['src/Screen.tsx'] }, null, 2))
 writeFileSync(
   path.join(app, 'proofs.json'),
   JSON.stringify(
@@ -73,6 +78,14 @@ writeLists(good())
 let r = lint()
 ok(r.status === 0, 'a clean list passes', 'exit=' + r.status)
 ok(r.stdout.includes('LINT — GREEN'), 'and says so', r.stdout.trim().split('\n').pop())
+
+// a screen not in the list and not known fails; a known one is counted
+writeFileSync(path.join(app, 'allow.json'), JSON.stringify({ known: [] }, null, 2))
+r = lint()
+ok(r.status === 1 && r.stdout.includes('has 2 control(s) and no row'), 'a screen with controls and no row is red', r.stdout.split('\n')[0])
+writeFileSync(path.join(app, 'allow.json'), JSON.stringify({ known: ['src/Screen.tsx'] }, null, 2))
+r = lint()
+ok(r.status === 0 && r.stdout.includes('1 known screen(s) still uncovered'), 'a known screen is counted, not failed', r.stdout.trim().split('\n').pop())
 
 expectRed(
   'a duplicate id',

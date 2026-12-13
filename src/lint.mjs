@@ -96,6 +96,8 @@ for (const [name, file] of LISTS) {
 
 // A screen full of controls with no row is a hole a person can walk through.
 const scan = Array.isArray(cfg.scan) ? cfg.scan : ['src']
+const allowFile = cfg.coverageAllow ? path.join(ROOT, cfg.coverageAllow) : ''
+const allowed = new Set(existsSync(allowFile) ? (JSON.parse(readFileSync(allowFile, 'utf8')).known ?? []) : [])
 const controls = controlsIn(ROOT, scan)
 const whereText = rows_where()
 function rows_where() {
@@ -111,9 +113,14 @@ function rows_where() {
   }
   return all
 }
+let grandfathered = 0
 for (const c of controls) {
+  if (allowed.has(c.file)) {
+    grandfathered++
+    continue
+  }
   const named = whereText.some((w) => w.includes(c.file))
-  if (!named) red('actions', c.file, 'has ' + c.controls + ' control(s) and no row in the lists')
+  if (!named) red('actions', c.file, 'has ' + c.controls + ' control(s) and no row in the lists — a new screen must be named')
 }
 
 if (asJson) {
@@ -121,6 +128,7 @@ if (asJson) {
 } else {
   for (const r of reds) console.log('❌ ' + r.list + ' ' + r.id + ' — ' + r.problem)
   console.log('')
-  console.log(reds.length ? 'LINT — RED, ' + reds.length + ' in ' + entries + ' row(s)' : 'LINT — GREEN, ' + entries + ' row(s), no lie')
+  const tail = grandfathered ? ' · ' + grandfathered + ' known screen(s) still uncovered' : ''
+  console.log(reds.length ? 'LINT — RED, ' + reds.length + ' in ' + entries + ' row(s)' + tail : 'LINT — GREEN, ' + entries + ' row(s), no lie' + tail)
 }
 process.exit(reds.length ? 1 : 0)

@@ -65,9 +65,13 @@ The exit code is non-zero when anything is red — that is what lets a push, a b
 
 `node src/lint.mjs` reads the three lists and refuses a lie: a row with no id, a duplicate id, a face that is not one of the ten, a verdict that is not `REAL` / `FAKE` / `UNTESTED`, a `check` naming a file that is not there, and a row that says `REAL` while its check has no proof in `proofs.json`. `--json` prints the same for a machine. It exits non-zero, so a push or a build can be refused on it.
 
+It also walks the app's source. A screen with controls and no row fails, so a new button cannot ship unseen. Screens already known to be uncatalogued are listed in `gate/coverage-allow.json` (shape in `coverage-allow.example.json`); they are counted in the verdict — `69 known screen(s) still uncovered` — and never fail the lint.
+
 ## The queue
 
 `node src/queue.mjs` writes `gate/queue.json` and `gate/QUEUE.md` from the last run: one item per red line, with the rule, its expectation, what came back, and the rows that ride on it. The runner writes it at the end of every run, so it always matches the last run. An item leaves the queue only when its check is green again; `node src/queue.mjs top` prints the one to take first.
+
+A dead row is work too: a row whose verdict is `FAKE` is queued with the target from its own `expected` field, first in line, so a control that promises nothing does not wait for a check to fail.
 
 ## Rules that stay
 

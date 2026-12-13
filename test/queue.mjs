@@ -105,6 +105,32 @@ ok(q.items.length === 0, 'the item leaves when its check is green', 'items=' + q
 ok(md().includes('nothing red'), 'the markdown says nothing is red')
 ok(!q.items.some((i) => i.check === 'green1.mjs'), 'a green check is never queued')
 
+// a dead row is work too: its target comes from the row itself
+writeFileSync(
+  path.join(app, 'lists/actions.json'),
+  JSON.stringify(
+    [
+      {
+        id: 'hide-age',
+        name: 'Hide Age',
+        face: 'saving',
+        verdict: 'FAKE',
+        expected: 'the switch saves and your age stops showing',
+      },
+    ],
+    null,
+    2,
+  ),
+)
+r = run()
+q = queue()
+ok(q.items.length === 1, 'a dead row is queued with no red check', 'items=' + q.items.length)
+const deadItem = q.items[0] ?? {}
+ok(deadItem.id === 'hide-age#dead', 'the dead item is named after its row', deadItem.id)
+ok(deadItem.expected === 'the switch saves and your age stops showing', 'the dead row carries its own target', deadItem.expected)
+const deadTop = queueCmd('top')
+ok(deadTop.stdout.includes('Hide Age'), 'top hands a dead row to a Bot', deadTop.stdout.trim())
+
 rmSync(app, { recursive: true, force: true })
 console.log('')
 console.log(fails ? 'QUEUE TEST: RED — ' + fails + ' failed' : 'QUEUE TEST: GREEN — every red becomes work')
