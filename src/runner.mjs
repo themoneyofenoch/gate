@@ -98,21 +98,40 @@ for (const file of files) {
   }
 }
 
-const reds = results.filter((r) => r.verdict === 'RED')
-const report = {
-  app: cfg.app,
-  at: new Date().toISOString(),
-  green: results.length - reds.length,
-  red: reds.length,
-  checks: results.map((r) => ({ file: r.file, verdict: r.verdict, ms: r.ms, reasons: r.reasons.slice(0, 12) })),
-}
+// A filtered run must never erase the checks it did not run: merge by file.
+// A full run replaces the file. Each check keeps the date of its own run.
 const dir = path.join(ROOT, cfg.reportDir ?? 'gate/.runs')
 mkdirSync(dir, { recursive: true })
-const stamp = report.at.replace(/[:.]/g, '-')
-writeFileSync(path.join(dir, 'last-run.json'), JSON.stringify(report, null, 2))
+const lastPath = path.join(dir, 'last-run.json')
+const previous = existsSync(lastPath) ? JSON.parse(readFileSync(lastPath, 'utf8')) : null
+const at = new Date().toISOString()
+const fresh = results.map((r) => ({
+  file: r.file,
+  verdict: r.verdict,
+  ms: r.ms,
+  reasons: r.reasons.slice(0, 12),
+  at,
+}))
+const isFullRun = !filter
+const kept = isFullRun || !previous ? [] : (previous.checks ?? []).filter((c) => !fresh.some((f) => f.file === c.file))
+const checks = [...kept, ...fresh].sort((a, b) => a.file.localeCompare(b.file))
+const redsAll = checks.filter((c) => c.verdict === 'RED')
+const report = {
+  app: cfg.app,
+  at,
+  full: isFullRun,
+  green: checks.length - redsAll.length,
+  red: redsAll.length,
+  checks,
+}
+
+const stamp = at.replace(/[:.]/g, '-')
+writeFileSync(lastPath, JSON.stringify(report, null, 2))
 writeFileSync(path.join(dir, stamp + '.json'), JSON.stringify(report, null, 2))
 
+const redsNow = results.filter((r) => r.verdict === 'RED')
 console.log('')
-console.log('GATE — ' + report.green + ' green, ' + report.red + ' red')
-for (const r of reds) console.log('RED  ' + r.file)
-process.exit(reds.length ? 1 : 0)
+console.log('GATE — this run: ' + (results.length - redsNow.length) + ' green, ' + redsNow.length + ' red')
+console.log('       file now: ' + report.green + ' green, ' + report.red + ' red of ' + checks.length + ' check(s)' + (isFullRun ? ' (full run)' : ' (merged)'))
+for (const r of redsNow) console.log('RED  ' + r.file)
+process.exit(redsNow.length ? 1 : 0)
