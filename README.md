@@ -38,8 +38,10 @@ A check that has never been seen to fail proves nothing. That is the whole rule.
 ## What a check looks like
 
 ```js
-say(ok, 'block ends the pair for both', 'block=200 matchGone=' + gone)
+say(ok, 'block ends the pair for both', '403 blocked and chat gone', status + ' ' + gone)
 ```
+
+A red line carries the expectation beside what came back — `expected 403 blocked and chat gone, got 201 chat still there` — so the queue can copy it word for word. New and touched checks must say it; the runner nudges an older check with one line and never fails it for staying silent.
 
 Live seam only. Throwaway members only. Delete every row you write. A rule you cannot trigger honestly is reported as `cannot trigger` — never as green.
 

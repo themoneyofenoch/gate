@@ -97,6 +97,12 @@ for (const file of files) {
   if (verdict === 'RED') {
     for (const line of reasons.slice(0, 8)) console.log('     ' + line)
     if (!reasons.length) for (const line of lines.slice(-3)) console.log('     ' + line)
+    // The queue copies a red line word for word, so it must say what should
+    // be true. Old checks are nudged once, never failed for it.
+    const silent = reasons.filter((l) => !/ expected /.test(l)).length
+    if (silent) {
+      console.log('     ' + silent + ' red line(s) say no expectation — say what should be true: expected 403, got 201')
+    }
   }
 }
 

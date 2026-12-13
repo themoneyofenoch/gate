@@ -124,6 +124,20 @@ ok(p.status === 0, 'GATE_SKIP=1 skips it once, out loud', (p.stdout || '').trim(
 inst = hookCmd('remove')
 ok(!existsSync(hookFile), 'the hook removes cleanly')
 
+// a red line carries the target; a check that stays silent is nudged once
+mkdirSync(path.join(app, 'src'), { recursive: true })
+writeFileSync(path.join(app, 'src/say.mjs'), readFileSync(path.join(SRC, 'say.mjs')))
+writeFileSync(path.join(app, 'checks/silent-red.mjs'), "console.log('❌ nothing said')\nprocess.exit(1)\n")
+writeFileSync(
+  path.join(app, 'checks/loud-red.mjs'),
+  "import { say } from '../src/say.mjs'\nsay(false, 'the gate refuses', '403 blocked', '201 created')\nprocess.exit(1)\n",
+)
+let s = run('silent')
+ok(s.stdout.includes('say no expectation'), 'a red line with no expectation is nudged')
+s = run('loud')
+ok(!s.stdout.includes('say no expectation'), 'a red line with an expectation is not nudged')
+ok(s.stdout.includes('expected 403 blocked, got 201 created'), 'the red line carries the target word for word')
+
 rmSync(app, { recursive: true, force: true })
 console.log('')
 console.log(fails ? 'LEDGER: RED — ' + fails + ' failed' : 'LEDGER: GREEN — ' + 'the proof rule holds')
