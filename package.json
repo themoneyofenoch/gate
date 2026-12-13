@@ -12,6 +12,7 @@
     "src",
     "checks",
     "lists",
+    "test",
     "gate.config.example.json",
     "README.md"
   ],
@@ -20,6 +21,7 @@
   },
   "scripts": {
     "gate": "node src/runner.mjs",
-    "page": "node src/page.mjs"
+    "page": "node src/page.mjs",
+    "test": "node test/ledger.mjs"
   }
 }

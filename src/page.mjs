@@ -14,6 +14,7 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import path from 'node:path'
 import { MARKS } from './marks.mjs'
+import { proofsFile, readProofs } from './proofs.mjs'
 
 const ROOT = process.cwd()
 const cfg = JSON.parse(readFileSync(path.join(ROOT, 'gate.config.json'), 'utf8'))
@@ -30,6 +31,8 @@ const actions = read(cfg.lists?.actions, [])
 const rules = read(cfg.lists?.rules, [])
 const systems = read(cfg.lists?.systems, [])
 const last = read(path.join(cfg.reportDir ?? 'gate/.runs', 'last-run.json'), null)
+const proofs = readProofs(proofsFile(cfg, ROOT))
+const day = (s) => (s ? String(s).slice(0, 10) : '—')
 
 const FACES = [
   ['action', 'What she taps', 'every control on every screen'],
@@ -47,8 +50,6 @@ const FACES = [
 const esc = (s) =>
   String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 
-// A row may only say REAL when the last run really had its check green.
-// A filled box in the list is a claim, not a proof.
 const greenNow = new Set(
   (last?.checks ?? []).filter((c) => c.verdict === 'GREEN').map((c) => path.basename(c.file)),
 )
@@ -61,7 +62,10 @@ function verdictFor(r) {
   const by = checkedBy(r)
   if (!by) return r.claimed === 'FAKE' ? 'FAKE' : 'UNTESTED'
   if (!last) return 'UNTESTED'
-  return greenNow.has(by) ? 'REAL' : 'FAKE'
+  if (!greenNow.has(by)) return 'FAKE'
+  // REAL needs both: green in the last run, and a red run behind it.
+  // Green today but never seen red stays 🟡 — that is the honest mark.
+  return proofs.checks[by]?.provedAt ? 'REAL' : 'UNTESTED'
 }
 
 const rows = [
@@ -75,8 +79,25 @@ const rows = [
   })),
 ]
   .map((r) => ({ ...r, claimed: r.verdict }))
-  .map((r) => ({ ...r, verdict: verdictFor(r) }))
+  .map((r) => {
+    const by = checkedBy(r)
+    const p = by ? proofs.checks[by] : null
+    return {
+      ...r,
+      by,
+      green: Boolean(by) && greenNow.has(by),
+      evidence: !by
+        ? ''
+        : p?.provedAt
+          ? 'seen red ' + day(p.firstRed) + ', green since ' + day(p.provedAt)
+          : p
+            ? 'green today, never seen red'
+            : 'never ran',
+      verdict: verdictFor(r),
+    }
+  })
 const count = (v) => rows.filter((r) => r.verdict === v).length
+const greenOnly = rows.filter((r) => r.green && r.verdict !== 'REAL').length
 
 const cards = FACES.map(([face, title, sub]) => {
   const fr = rows.filter((r) => (r.face ?? 'action') === face)
@@ -90,6 +111,7 @@ const cards = FACES.map(([face, title, sub]) => {
         r.calls ? `<div class="m"><span>calls</span>${esc(r.calls)}</div>` : '',
         r.enforced ? `<div class="m"><span>enforced by</span>${esc(r.enforced)}</div>` : '',
         r.proven ? `<div class="m"><span>proven by</span>${esc(r.proven)}</div>` : '',
+        r.evidence ? `<div class="m"><span>proof</span>${esc(r.evidence)}</div>` : '',
         r.rule ? `<div class="m"><span>rule</span>${esc(r.rule)}</div>` : '',
         r.status ? `<div class="m"><span>refuses with</span>${r.status} at line ${esc(r.line ?? '?')}</div>` : '',
       ]
@@ -126,8 +148,8 @@ input{flex:1 1 240px;padding:11px 14px;border:0;border-radius:12px;background:va
 .m{display:grid;grid-template-columns:110px 1fr;gap:10px;font-size:13px;color:var(--body);padding:2px 0;word-break:break-word}.m span{color:var(--grey)}
 .v{margin-top:8px;font-size:13px;color:var(--grey)}.v b{color:var(--ink)}.foot{margin-top:40px;color:var(--body);font-size:13px}.hidden{display:none!important}
 </style></head><body><div class="wrap"><h1>${esc(cfg.app)} — the Gate</h1>
-<p class="sub">Every button, every rule and every system in this app, with what enforces it and what proves it. A row is REAL only when its check was GREEN in the last run. Being seen to fail once is not tracked yet, so a green row here is \u201cgreen today\u201d, not \u201cproven forever\u201d.</p>
-<div class="counts"><div class="box"><b>${rows.length}</b><span>entries</span></div><div class="box good"><b>${count('REAL')}</b><span>real</span></div><div class="box bad"><b>${count('FAKE')}</b><span>dead behind</span></div><div class="box"><b>${count('UNTESTED')}</b><span>never tried</span></div></div>
+<p class="sub">Every button, every rule and every system in this app, with what enforces it and what proves it. A row is REAL only when its check was green in the last run and had been seen red once before that. Green today but never seen red stays \u201cnever tried\u201d — a green line that has never gone red proves nothing.</p>
+<div class="counts"><div class="box"><b>${rows.length}</b><span>entries</span></div><div class="box good"><b>${count('REAL')}</b><span>real</span></div><div class="box bad"><b>${count('FAKE')}</b><span>dead behind</span></div><div class="box"><b>${count('UNTESTED')}</b><span>never tried</span></div><div class="box"><b>${greenOnly}</b><span>green today, not proved</span></div></div>
 ${run}
 <div class="controls"><input id="q" placeholder="search a button, a rule, a route…"><button class="vf sel" data-v="">all</button><button class="vf" data-v="REAL">real</button><button class="vf" data-v="FAKE">dead</button><button class="vf" data-v="UNTESTED">never tried</button></div>
 ${cards}

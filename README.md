@@ -44,16 +44,19 @@ Live seam only. Throwaway members only. Delete every row you write. A rule you c
 
 ## What the runner does
 
-Sequential, one check at a time (checks mint sessions and write rows; two at once fight). Counts a check red when it exits non-zero **or** prints a `❌` / `RED` line. Always names the reason. Writes `gate/.runs/last-run.json` plus a stamped copy.
+Sequential, one check at a time (checks mint sessions and write rows; two at once fight). Counts a check red when it exits non-zero **or** prints a `❌` / `RED` line. Always names the reason. Writes `gate/.runs/last-run.json` plus a stamped copy, and folds every verdict into `gate/proofs.json`.
+
+`gate/proofs.json` is the proof file: per check, its first red, its first green after that red, and its last verdict. It sits beside `.runs` so it can be committed; `.runs` itself is throwaway. The first time it is missing it is rebuilt from the stamped runs already on disk.
 
 The exit code is non-zero when anything is red — that is what lets a push, a build or a store send be refused on it.
 
 ## The page
 
-`node src/page.mjs` writes one HTML file from the three lists plus the last run: searchable, filterable, with the ten faces and the four marks.
+`node src/page.mjs` writes one HTML file from the three lists, the last run and the proof file: searchable, filterable, with the ten faces and the four marks. Each row carries an evidence line — `seen red 2026-12-13, green since 2026-12-13` or `green today, never seen red`.
 
 ## Rules that stay
 
-- A row is `REAL` only when its check was **green in the last run**. The page reads `gate/.runs/last-run.json`; a filled box in a list can never make a row real. Being seen to fail once is not tracked by the tool yet — a green row means \u201cgreen today\u201d.
+- A row is `REAL` only when its check was **green in the last run** and **has a red run behind it** in `gate/proofs.json`. A green check that has never gone red stays 🟡 \u201cnever tried\u201d — it proves nothing yet.
+- A filled box in a list can never make a row real. The only proof the page believes is a run it saved itself.
 - Nothing is ever guessed into the lists — every row comes from the code or from the screen.
 - The gate blocks the ship. It never submits, never deploys, never spends.

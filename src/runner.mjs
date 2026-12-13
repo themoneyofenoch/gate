@@ -14,6 +14,7 @@
 import { readFileSync, readdirSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import path from 'node:path'
+import { fold, proofsFile, prune, readProofs, seed, writeProofs } from './proofs.mjs'
 
 const ROOT = process.cwd()
 const CFG = path.join(ROOT, 'gate.config.json')
@@ -32,9 +33,10 @@ if (!existsSync(checkDir)) {
   console.error('gate: check folder missing: ' + checkDir)
   process.exit(2)
 }
-const files = readdirSync(checkDir)
-  .filter((f) => f.endsWith('.mjs') && (!filter || f.includes(filter)))
+const allFiles = readdirSync(checkDir)
+  .filter((f) => f.endsWith('.mjs'))
   .sort()
+const files = allFiles.filter((f) => !filter || f.includes(filter))
 if (!files.length) {
   console.error('gate: no checks in ' + checkDir + (filter ? ' matching ' + filter : ''))
   process.exit(2)
@@ -129,9 +131,19 @@ const stamp = at.replace(/[:.]/g, '-')
 writeFileSync(lastPath, JSON.stringify(report, null, 2))
 writeFileSync(path.join(dir, stamp + '.json'), JSON.stringify(report, null, 2))
 
+// proofs — a check is proved only when it has been seen red once and green
+// after it. The file sits beside .runs so it can be committed and survives a
+// fresh clone; .runs itself is throwaway.
+const proofsAt = proofsFile(cfg, ROOT)
+const before = existsSync(proofsAt) ? readProofs(proofsAt) : seed(dir)
+const proofs = prune(fold({ ...before, app: cfg.app }, fresh, at), allFiles)
+writeProofs(proofsAt, proofs)
+const provedCount = allFiles.filter((f) => proofs.checks[f]?.provedAt).length
+
 const redsNow = results.filter((r) => r.verdict === 'RED')
 console.log('')
 console.log('GATE — this run: ' + (results.length - redsNow.length) + ' green, ' + redsNow.length + ' red')
 console.log('       file now: ' + report.green + ' green, ' + report.red + ' red of ' + checks.length + ' check(s)' + (isFullRun ? ' (full run)' : ' (merged)'))
+console.log('       proved: ' + provedCount + ' of ' + allFiles.length + ' seen red once, then green — ' + proofsAt)
 for (const r of redsNow) console.log('RED  ' + r.file)
 process.exit(redsNow.length ? 1 : 0)
