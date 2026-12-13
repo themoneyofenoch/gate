@@ -25,6 +25,6 @@
     "hook": "node src/hook.mjs",
     "lint": "node src/lint.mjs",
     "queue": "node src/queue.mjs",
-    "test": "node test/ledger.mjs && node test/lint.mjs && node test/queue.mjs"
+    "test": "node test/ledger.mjs && node test/lint.mjs && node test/queue.mjs && node test/scan.mjs"
   }
 }
