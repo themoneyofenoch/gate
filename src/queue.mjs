@@ -103,6 +103,9 @@ export function renderQueue({ app, at, items }) {
     lines.push(i + 1 + '. ' + item.rule + ' — expected ' + item.expected + ', got ' + item.got)
     lines.push('   check ' + item.check + (item.rows.length ? ' · rows ' + item.rows.join(', ') : ' · no row names this check'))
     if (item.proof) lines.push('   prove: ' + item.proof)
+    if (item.firstSeen) {
+      lines.push('   since ' + String(item.firstSeen).slice(0, 10) + ' · red in ' + (item.runs ?? 1) + ' run(s)')
+    }
   })
   if (items.length) lines.push('', 'Take the top one. It leaves the queue when its check is green again.')
   return lines.join('\n') + '\n'
@@ -112,11 +115,39 @@ export function writeQueue(root, cfg, report, rows) {
   const items = itemsFrom({ rows, report })
   const at = report?.at ?? new Date().toISOString()
   const paths = queuePaths(root, cfg)
+  // Memory: an item that comes back looks the same, so the queue carries its
+  // own history forward — the day it first went red and how many runs it has
+  // stayed red. A repeat offender shows its count instead of hiding.
+  const previous = readPreviousQueue(paths.json)
+  const remembered = items.map((item) => {
+    const was = previous.get(item.id)
+    return { ...item, firstSeen: was?.firstSeen ?? at, runs: (was?.runs ?? 0) + 1 }
+  })
   mkdirSync(paths.dir, { recursive: true })
-  const body = { app: cfg.app ?? null, at, items }
+  const body = { app: cfg.app ?? null, at, items: remembered }
   writeFileSync(paths.json, JSON.stringify(body, null, 2) + '\n')
-  writeFileSync(paths.md, renderQueue({ app: cfg.app, at, items }))
-  return { items, ...paths }
+  writeFileSync(paths.md, renderQueue({ app: cfg.app, at, items: remembered }))
+  return { items: remembered, ...paths }
+}
+
+function readPreviousQueue(file) {
+  try {
+    const q = JSON.parse(readFileSync(file, 'utf8'))
+    const map = new Map()
+    for (const item of q.items ?? []) map.set(item.id, item)
+    return map
+  } catch {
+    return new Map()
+  }
+}
+
+function readQueue(file) {
+  try {
+    const q = JSON.parse(readFileSync(file, 'utf8'))
+    return Array.isArray(q.items) ? q : null
+  } catch {
+    return null
+  }
 }
 
 // realpath both sides: /tmp is a symlink to /private/tmp on macOS
@@ -144,15 +175,27 @@ if (isMain) {
     process.exit(2)
   }
   const rows = allRows(root, cfg)
-  const out = writeQueue(root, cfg, report, rows)
+  const paths = queuePaths(root, cfg)
+  // Reading the queue must not count as a run: top and --json read what the
+  // last run wrote, and only build (or a missing file) writes a new one.
+  const saved = () => readQueue(paths.json) ?? writeQueue(root, cfg, report, rows)
   if (cmd === 'top') {
-    const first = out.items[0]
-    console.log(first ? first.rule + ' — expected ' + first.expected + ', got ' + first.got + ' (' + first.check + ')' : 'queue: empty — nothing red')
+    const first = saved().items[0]
+    console.log(
+      first
+        ? first.rule +
+            ' — expected ' + first.expected +
+            ', got ' + first.got +
+            ' (' + first.check + ', red in ' + (first.runs ?? 1) + ' run(s))'
+        : 'queue: empty — nothing red',
+    )
     process.exit(0)
   }
   if (process.argv.includes('--json')) {
-    console.log(JSON.stringify({ app: cfg.app ?? null, at: report.at, items: out.items }, null, 2))
+    const q = saved()
+    console.log(JSON.stringify({ app: cfg.app ?? null, at: q.at ?? report.at, items: q.items }, null, 2))
   } else {
+    const out = writeQueue(root, cfg, report, rows)
     process.stdout.write(renderQueue({ app: cfg.app, at: report.at, items: out.items }))
   }
 }

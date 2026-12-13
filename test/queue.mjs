@@ -89,6 +89,14 @@ ok(first.expected === '403 blocked and chat gone', 'the item carries the target'
 ok(first.got === '201 chat still there', 'the item carries what came back', first.got)
 ok(first.rows.join() === 'block-chat-menu', 'the item names the row riding on it', first.rows.join())
 ok(first.proof.includes('runner.mjs red1.mjs'), 'the item says how to prove it', first.proof)
+ok(first.runs === 1, 'a new item starts at one run', 'runs=' + first.runs)
+
+const firstSeen = first.firstSeen
+r = run()
+q = queue()
+ok(q.items[0].runs === 2, 'a second red run counts twice', 'runs=' + q.items[0].runs)
+ok(q.items[0].firstSeen === firstSeen, 'the first sighting does not move', q.items[0].firstSeen)
+ok(md().includes('red in 2 run(s)'), 'the markdown shows the count')
 const silent = q.items[1]
 ok(silent.expected.startsWith('not said'), 'a silent red is offered no target, and says so', silent.expected)
 ok(md().includes('Take the top one'), 'the markdown tells a Bot what to do', '')
@@ -96,8 +104,10 @@ ok(md().includes('prove:'), 'the markdown carries the prove line')
 ok(q.items[2].check === 'lonely.mjs' && q.items[2].priority === 3, 'a red no row names sits last', q.items[2].check + ' p' + q.items[2].priority)
 
 const top = queueCmd('top')
+const beforeTop = q.items[0].runs
 ok(top.status === 0 && top.stdout.includes('block ends the pair for both'), 'top prints the one to take first', top.stdout.trim())
 ok(top.stdout.includes('red1.mjs'), 'top says which check owns it')
+ok(queue().items[0].runs === beforeTop, 'reading the queue does not count as a run', 'runs=' + queue().items[0].runs)
 
 greenCheck('red1.mjs')
 greenCheck('lonely.mjs')
@@ -131,6 +141,7 @@ const deadItem = q.items[0] ?? {}
 ok(deadItem.id === 'hide-age#dead', 'the dead item is named after its row', deadItem.id)
 ok(deadItem.expected === 'the switch saves and your age stops showing', 'the dead row carries its own target', deadItem.expected)
 ok(deadItem.proof.startsWith('write a check named hide-age.mjs'), 'a dead row says to write the failing check first', deadItem.proof)
+ok(deadItem.runs === 1, 'a new dead row starts at one run', 'runs=' + deadItem.runs)
 const deadTop = queueCmd('top')
 ok(deadTop.stdout.includes('Hide Age'), 'top hands a dead row to a Bot', deadTop.stdout.trim())
 

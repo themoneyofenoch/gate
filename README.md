@@ -75,6 +75,8 @@ A dead row is work too: a row whose verdict is `FAKE` is queued with the target 
 
 Every item carries a `prove:` line. For a red check it is the command to run that check alone; for a dead row it names the check file to write and says it must fail before the fix. A Bot follows the line instead of guessing which command to run.
 
+An item also remembers: the day it first went red, and how many runs it has stayed red (`since 2026-12-13 · red in 4 run(s)`). A repeat offender shows its count instead of looking new every morning.
+
 ## Rules that stay
 
 - A row is `REAL` only when its check was **green in the last run** and **has a red run behind it** in `gate/proofs.json`. A green check that has never gone red stays 🟡 \u201cnever tried\u201d — it proves nothing yet.
