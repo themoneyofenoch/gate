@@ -73,6 +73,8 @@ It also walks the app's source. A screen with controls and no row fails, so a ne
 
 A dead row is work too: a row whose verdict is `FAKE` is queued with the target from its own `expected` field, first in line, so a control that promises nothing does not wait for a check to fail.
 
+Every item carries a `prove:` line. For a red check it is the command to run that check alone; for a dead row it names the check file to write and says it must fail before the fix. A Bot follows the line instead of guessing which command to run.
+
 ## Rules that stay
 
 - A row is `REAL` only when its check was **green in the last run** and **has a red run behind it** in `gate/proofs.json`. A green check that has never gone red stays 🟡 \u201cnever tried\u201d — it proves nothing yet.

@@ -88,9 +88,11 @@ ok(first.rule === 'block ends the pair for both', 'the item carries the rule', f
 ok(first.expected === '403 blocked and chat gone', 'the item carries the target', first.expected)
 ok(first.got === '201 chat still there', 'the item carries what came back', first.got)
 ok(first.rows.join() === 'block-chat-menu', 'the item names the row riding on it', first.rows.join())
+ok(first.proof.includes('runner.mjs red1.mjs'), 'the item says how to prove it', first.proof)
 const silent = q.items[1]
 ok(silent.expected.startsWith('not said'), 'a silent red is offered no target, and says so', silent.expected)
 ok(md().includes('Take the top one'), 'the markdown tells a Bot what to do', '')
+ok(md().includes('prove:'), 'the markdown carries the prove line')
 ok(q.items[2].check === 'lonely.mjs' && q.items[2].priority === 3, 'a red no row names sits last', q.items[2].check + ' p' + q.items[2].priority)
 
 const top = queueCmd('top')
@@ -128,6 +130,7 @@ ok(q.items.length === 1, 'a dead row is queued with no red check', 'items=' + q.
 const deadItem = q.items[0] ?? {}
 ok(deadItem.id === 'hide-age#dead', 'the dead item is named after its row', deadItem.id)
 ok(deadItem.expected === 'the switch saves and your age stops showing', 'the dead row carries its own target', deadItem.expected)
+ok(deadItem.proof.startsWith('write a check named hide-age.mjs'), 'a dead row says to write the failing check first', deadItem.proof)
 const deadTop = queueCmd('top')
 ok(deadTop.stdout.includes('Hide Age'), 'top hands a dead row to a Bot', deadTop.stdout.trim())
 

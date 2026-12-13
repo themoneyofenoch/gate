@@ -18,6 +18,14 @@ import { readFirst } from './lists.mjs'
 const RED_LINE = /^❌\s+(.*?)\s+—\s+expected\s+(.*?),\s+got\s+(.*)$/
 const NAMED_CHECK = /([A-Za-z0-9._-]+\.mjs)/
 
+// The command a Bot runs to prove one check, written from the app root.
+const runnerCommand = () =>
+  'node ' +
+  path
+    .relative(process.cwd(), path.join(path.dirname(fileURLToPath(import.meta.url)), 'runner.mjs'))
+    .split(path.sep)
+    .join('/')
+
 export const allRows = (root, cfg) => {
   const read = (p) => {
     try {
@@ -59,6 +67,7 @@ export function itemsFrom({ rows = [], report = null } = {}) {
         got,
         rows: ride.map((r) => r.id),
         priority: ride.some((r) => r.claimed === 'REAL') ? 1 : ride.length ? 2 : 3,
+        proof: runnerCommand() + ' ' + check.file,
       })
     }
   }
@@ -66,6 +75,7 @@ export function itemsFrom({ rows = [], report = null } = {}) {
   // and nothing keeps the promise. Its target comes from the row's `expected`.
   for (const row of rows) {
     if (row?.verdict !== 'FAKE') continue
+    const suggested = String(row.id ?? 'row').replace(/[^A-Za-z0-9._-]+/g, '-') + '.mjs'
     items.push({
       id: String(row.id ?? 'row') + '#dead',
       check: String(row.check ?? '') || 'no check yet',
@@ -74,6 +84,8 @@ export function itemsFrom({ rows = [], report = null } = {}) {
       got: 'the screen only: nothing is saved and nothing is enforced',
       rows: [String(row.id ?? '')],
       priority: 1,
+      suggestedCheck: suggested,
+      proof: 'write a check named ' + suggested + ' that fails now, then ' + runnerCommand() + ' ' + suggested,
     })
   }
 
@@ -90,6 +102,7 @@ export function renderQueue({ app, at, items }) {
   items.forEach((item, i) => {
     lines.push(i + 1 + '. ' + item.rule + ' — expected ' + item.expected + ', got ' + item.got)
     lines.push('   check ' + item.check + (item.rows.length ? ' · rows ' + item.rows.join(', ') : ' · no row names this check'))
+    if (item.proof) lines.push('   prove: ' + item.proof)
   })
   if (items.length) lines.push('', 'Take the top one. It leaves the queue when its check is green again.')
   return lines.join('\n') + '\n'
