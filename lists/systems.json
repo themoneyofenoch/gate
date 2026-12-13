@@ -1,0 +1,10 @@
+[
+  {
+    "id": "s-discover-order",
+    "name": "Who comes first on Discover",
+    "rule": "recently active first, already-swiped and blocked never, distance and age respected",
+    "check": "",
+    "face": "system",
+    "verdict": "UNTESTED"
+  }
+]

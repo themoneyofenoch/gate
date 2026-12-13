@@ -1,0 +1,20 @@
+[
+  {
+    "id": "r-blocked-send",
+    "route": "/messages/send",
+    "status": 403,
+    "error": "blocked",
+    "line": 6458,
+    "check": "gate/checks/safety.mjs",
+    "face": "permission"
+  },
+  {
+    "id": "r-verified-swipe",
+    "route": "/swipe",
+    "status": 403,
+    "error": "verification_required",
+    "line": 9345,
+    "check": "",
+    "face": "permission"
+  }
+]

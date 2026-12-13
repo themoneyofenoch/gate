@@ -1,0 +1,11 @@
+{
+  "name": "gate",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The Gate — one command that tries an app's buttons and rules for real, then refuses to let a red one ship.",
+  "scripts": {
+    "gate": "node src/runner.mjs",
+    "page": "node src/page.mjs"
+  }
+}

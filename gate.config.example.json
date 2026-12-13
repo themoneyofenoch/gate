@@ -1,0 +1,13 @@
+{
+  "app": "Kalkidan",
+  "checkDir": "gate/checks",
+  "lists": {
+    "actions": "gate/lists/actions.json",
+    "rules": "gate/lists/rules.json",
+    "systems": "gate/lists/systems.json"
+  },
+  "reportDir": "gate/.runs",
+  "page": "gate/gate.html",
+  "apiBase": "https://example.invalid/api",
+  "memberMint": "how a check mints a throwaway member, in plain words"
+}

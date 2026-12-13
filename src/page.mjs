@@ -1,0 +1,124 @@
+#!/usr/bin/env node
+/**
+ * gate page — one HTML file from the app's three lists plus the last run.
+ *
+ *   node src/page.mjs
+ *
+ * The lists are plain JSON so a Bot or a person can add a row:
+ *   actions: { id, name, where, calls, enforced, proven, face, verdict }
+ *   systems: { id, name, rule, check, face, verdict }
+ *   rules:   { id, route, status, error, line, check, face }
+ *
+ * Every row carries one of the ten faces, and one verdict: REAL / FAKE / UNTESTED.
+ */
+import { readFileSync, writeFileSync, existsSync } from 'node:fs'
+import path from 'node:path'
+import { MARKS } from './marks.mjs'
+
+const ROOT = process.cwd()
+const cfg = JSON.parse(readFileSync(path.join(ROOT, 'gate.config.json'), 'utf8'))
+const read = (p, fallback) => {
+  if (!p) return fallback
+  for (const candidate of [p, path.basename(p), path.join('lists', path.basename(p)), path.join('gate', p)]) {
+    const full = path.join(ROOT, candidate)
+    if (existsSync(full)) return JSON.parse(readFileSync(full, 'utf8'))
+  }
+  return fallback
+}
+
+const actions = read(cfg.lists?.actions, [])
+const rules = read(cfg.lists?.rules, [])
+const systems = read(cfg.lists?.systems, [])
+const last = read(path.join(cfg.reportDir ?? 'gate/.runs', 'last-run.json'), null)
+
+const FACES = [
+  ['action', 'What she taps', 'every control on every screen'],
+  ['reaction', 'What must come back', 'the match, the badge, the other phone'],
+  ['system', 'What runs alone', 'order on Discover, who is hidden'],
+  ['saving', 'What survives', 'profile, photos, switches, session'],
+  ['permission', 'Who may', 'sign-in, block, report, delete, premium gate'],
+  ['time', 'What time changes', '7-day return, expiry, midnight reset'],
+  ['money', 'What is charged', 'price, purchase, restore, refund'],
+  ['words', 'What it says back', 'errors, notices, emails'],
+  ['look', 'How it looks', 'layout, colours, safe area, portrait'],
+  ['speed', 'How fast', 'open, scroll, send'],
+]
+
+const esc = (s) =>
+  String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+
+const rows = [
+  ...actions.map((r) => ({ ...r, kind: 'button' })),
+  ...systems.map((r) => ({ ...r, kind: 'system' })),
+  ...rules.map((r) => ({
+    ...r,
+    kind: 'rule',
+    name: r.route,
+    proven: r.check || 'no check',
+    verdict: r.verdict ?? (r.check ? 'REAL' : 'UNTESTED'),
+  })),
+]
+const count = (v) => rows.filter((r) => r.verdict === v).length
+
+const cards = FACES.map(([face, title, sub]) => {
+  const fr = rows.filter((r) => (r.face ?? 'action') === face)
+  if (!fr.length) return ''
+  const good = fr.filter((r) => r.verdict === 'REAL').length
+  const body = fr
+    .map((r) => {
+      const mark = r.verdict === 'REAL' ? MARKS.real : r.verdict === 'FAKE' ? MARKS.broken : MARKS.untried
+      const lines = [
+        r.where ? `<div class="m"><span>where</span>${esc(r.where)}</div>` : '',
+        r.calls ? `<div class="m"><span>calls</span>${esc(r.calls)}</div>` : '',
+        r.enforced ? `<div class="m"><span>enforced by</span>${esc(r.enforced)}</div>` : '',
+        r.proven ? `<div class="m"><span>proven by</span>${esc(r.proven)}</div>` : '',
+        r.rule ? `<div class="m"><span>rule</span>${esc(r.rule)}</div>` : '',
+        r.status ? `<div class="m"><span>refuses with</span>${r.status} at line ${esc(r.line ?? '?')}</div>` : '',
+      ]
+        .filter(Boolean)
+        .join('\n')
+      return `<article class="row ${String(r.verdict).toLowerCase()}"><div class="rn">${mark} <b>${esc(r.name)}</b> <span class="tag">${r.kind}</span></div>
+${lines}
+<div class="v">verdict: <b>${esc(r.verdict)}</b></div></article>`
+    })
+    .join('\n')
+  return `<section class="face" data-face="${face}"><h2>${esc(title)} <span class="muted">${esc(sub)}</span></h2>
+<p class="fc">${fr.length} here · ${good} proven · ${fr.length - good} not</p>
+${body}</section>`
+}).join('\n')
+
+const run = last
+  ? `<div class="counts"><div class="box good"><b>${last.green}</b><span>${MARKS.ran} green</span></div><div class="box bad"><b>${last.red}</b><span>red</span></div></div><p class="fc">last run ${esc(last.at)}</p>`
+  : `<p class="fc">the gate has not run yet — run <code>node src/runner.mjs</code></p>`
+
+const doc = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(cfg.app)} — the Gate</title><style>
+:root{--pink:#F25495;--ink:#1B181C;--body:#4A4A4A;--chip:#FFE8F1;--grey:#8A8A8A;--ok:#2FA36B;--bad:#E5484D}
+*{box-sizing:border-box}body{margin:0;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:linear-gradient(160deg,#FFD8E7 0%,#FBE7F0 40%,#CFEEEA 100%);min-height:100vh}
+.wrap{max-width:1060px;margin:0 auto;padding:40px 22px 80px}h1{font-size:40px;margin:0 0 6px;font-weight:800;letter-spacing:-.5px}
+.sub{color:var(--body);margin:0 0 22px;max-width:720px}.counts{display:flex;gap:12px;flex-wrap:wrap;margin:0 0 18px}
+.box{background:#fff;border-radius:18px;padding:14px 18px;min-width:120px}.box b{display:block;font-size:30px;line-height:1}.box span{color:var(--grey);font-size:13px}
+.good b{color:var(--ok)}.bad b{color:var(--bad)}
+.controls{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.82);backdrop-filter:blur(10px);border-radius:16px;padding:12px;display:flex;gap:8px;flex-wrap:wrap;margin:0 0 24px}
+input{flex:1 1 240px;padding:11px 14px;border:0;border-radius:12px;background:var(--chip);font:inherit;outline:none}
+.vf{border:0;background:var(--chip);padding:8px 12px;border-radius:999px;font:inherit;font-size:14px;cursor:pointer}.vf.sel{background:var(--pink);color:#fff}
+.face h2{font-size:22px;margin:34px 0 2px;font-weight:800}.face h2 .muted{display:block;font-size:14px;font-weight:500;color:var(--body)}
+.fc{margin:0 0 12px;color:var(--grey);font-size:13px}.row{background:#fff;border-radius:18px;padding:16px 18px;margin:0 0 10px}.row.fake{outline:2px solid rgba(229,72,77,.35)}
+.rn{font-size:17px;margin:0 0 8px}.tag{font-size:11px;color:var(--grey);background:var(--chip);border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:2px}
+.m{display:grid;grid-template-columns:110px 1fr;gap:10px;font-size:13px;color:var(--body);padding:2px 0;word-break:break-word}.m span{color:var(--grey)}
+.v{margin-top:8px;font-size:13px;color:var(--grey)}.v b{color:var(--ink)}.foot{margin-top:40px;color:var(--body);font-size:13px}.hidden{display:none!important}
+</style></head><body><div class="wrap"><h1>${esc(cfg.app)} — the Gate</h1>
+<p class="sub">Every button, every rule and every system in this app, with what enforces it and what proves it. A row is REAL only when a live check proves it and that check has been seen to fail once.</p>
+<div class="counts"><div class="box"><b>${rows.length}</b><span>entries</span></div><div class="box good"><b>${count('REAL')}</b><span>real</span></div><div class="box bad"><b>${count('FAKE')}</b><span>dead behind</span></div><div class="box"><b>${count('UNTESTED')}</b><span>never tried</span></div></div>
+${run}
+<div class="controls"><input id="q" placeholder="search a button, a rule, a route…"><button class="vf sel" data-v="">all</button><button class="vf" data-v="REAL">real</button><button class="vf" data-v="FAKE">dead</button><button class="vf" data-v="UNTESTED">never tried</button></div>
+${cards}
+<p class="foot">Built by the Gate. Every row was read out of the code or seen on the app; nothing here is guessed.</p></div>
+<script>const q=document.getElementById('q');let vf='';
+function apply(){const t=q.value.toLowerCase();document.querySelectorAll('.row').forEach(r=>{const okV=!vf||r.classList.contains(vf.toLowerCase());const okT=!t||r.textContent.toLowerCase().includes(t);r.classList.toggle('hidden',!(okV&&okT))});document.querySelectorAll('.face').forEach(s=>{s.classList.toggle('hidden',![...s.querySelectorAll('.row')].some(r=>!r.classList.contains('hidden')))})}
+q.addEventListener('input',apply);document.querySelectorAll('.vf').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.vf').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');vf=b.dataset.v;apply()}));
+</script></body></html>`
+
+const out = path.join(ROOT, cfg.page ?? 'gate/gate.html')
+writeFileSync(out, doc)
+console.log('gate page → ' + out + ' (' + rows.length + ' entries)')

@@ -1,0 +1,22 @@
+[
+  {
+    "id": "block-chat",
+    "name": "BLOCK — chat menu",
+    "where": "src/components/ChatView.tsx",
+    "calls": "POST /users/block",
+    "enforced": "server route",
+    "proven": "gate/checks/safety.mjs",
+    "face": "permission",
+    "verdict": "REAL"
+  },
+  {
+    "id": "notif-toggles",
+    "name": "NOTIFICATION TOGGLES",
+    "where": "src/components/NotificationsPage.tsx",
+    "calls": "nothing",
+    "enforced": "screen only",
+    "proven": "no check",
+    "face": "saving",
+    "verdict": "FAKE"
+  }
+]
