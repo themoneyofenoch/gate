@@ -4,6 +4,20 @@
   "private": true,
   "type": "module",
   "description": "The Gate — one command that tries an app's buttons and rules for real, then refuses to let a red one ship.",
+  "bin": {
+    "gate": "src/runner.mjs",
+    "gate-page": "src/page.mjs"
+  },
+  "files": [
+    "src",
+    "checks",
+    "lists",
+    "gate.config.example.json",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "gate": "node src/runner.mjs",
     "page": "node src/page.mjs"
