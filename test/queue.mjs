@@ -78,10 +78,10 @@ writeFileSync(
 greenCheck('green1.mjs')
 let r = run()
 ok(r.status === 1, 'the run is red', 'exit=' + r.status)
-ok(r.stdout.includes('queue: 3 item(s)'), 'the runner writes the queue', '3 red lines')
+ok(r.stdout.includes('queue: 4 item(s)'), 'the runner writes the queue', '3 red lines plus one proof item')
 
 let q = queue()
-ok(q.items.length === 3, 'one item per red line', 'items=' + q.items.length)
+ok(q.items.length === 4, 'one item per red line, plus one for the never-red green', 'items=' + q.items.length)
 const first = q.items[0]
 ok(first.priority === 1, 'a row that claims REAL puts its item first', 'priority=' + first.priority)
 ok(first.rule === 'block ends the pair for both', 'the item carries the rule', first.rule)
@@ -101,7 +101,8 @@ const silent = q.items[1]
 ok(silent.expected.startsWith('not said'), 'a silent red is offered no target, and says so', silent.expected)
 ok(md().includes('Take the top one'), 'the markdown tells a Bot what to do', '')
 ok(md().includes('prove:'), 'the markdown carries the prove line')
-ok(q.items[2].check === 'lonely.mjs' && q.items[2].priority === 3, 'a red no row names sits last', q.items[2].check + ' p' + q.items[2].priority)
+ok(q.items[2].id === 'green1#proof' && q.items[2].priority === 2, 'a green check never seen red is queued for proof', q.items[2].id + ' p' + q.items[2].priority)
+ok(q.items[3].check === 'lonely.mjs' && q.items[3].priority === 3, 'a red no row names sits behind the proof item', q.items[3].check + ' p' + q.items[3].priority)
 
 const top = queueCmd('top')
 const beforeTop = q.items[0].runs
@@ -113,9 +114,9 @@ greenCheck('red1.mjs')
 greenCheck('lonely.mjs')
 r = run()
 q = queue()
-ok(q.items.length === 0, 'the item leaves when its check is green', 'items=' + q.items.length)
-ok(md().includes('nothing red'), 'the markdown says nothing is red')
-ok(!q.items.some((i) => i.check === 'green1.mjs'), 'a green check is never queued')
+ok(q.items.length === 1 && q.items[0].id === 'green1#proof', 'the red items leave when their checks are green', 'items=' + q.items.length)
+ok(md().includes('proof needed'), 'the markdown asks for the missing proof')
+ok(q.items.every((i) => i.id.endsWith('#proof')), 'only the unproved green check is still queued')
 
 // a dead row is work too: its target comes from the row itself
 writeFileSync(
@@ -136,7 +137,7 @@ writeFileSync(
 )
 r = run()
 q = queue()
-ok(q.items.length === 1, 'a dead row is queued with no red check', 'items=' + q.items.length)
+ok(q.items.length === 2, 'a dead row is queued with no red check', 'items=' + q.items.length)
 const deadItem = q.items[0] ?? {}
 ok(deadItem.id === 'hide-age#dead', 'the dead item is named after its row', deadItem.id)
 ok(deadItem.expected === 'the switch saves and your age stops showing', 'the dead row carries its own target', deadItem.expected)
@@ -160,6 +161,22 @@ ok(
   redStyleItem.expected + ' / ' + redStyleItem.got,
 )
 ok(String(redStyleItem.proof).includes('runner.mjs redstyle.mjs'), 'the RED item says how to prove it', redStyleItem.proof)
+
+// a never-red check becomes proved: red once, then green — its proof item leaves
+writeFileSync(
+  path.join(app, 'checks/green1.mjs'),
+  ["console.log('❌ now broken — expected ok, got broke')", 'process.exit(1)', ''].join('\n'),
+)
+r = run()
+q = queue()
+ok(!q.items.some((i) => i.id === 'green1#proof'), 'a red check no longer asks for proof', 'items=' + q.items.length)
+ok(q.items.some((i) => i.id === 'green1#1'), 'its red line becomes ordinary work')
+greenCheck('green1.mjs')
+r = run()
+q = queue()
+ok(!q.items.some((i) => i.id === 'green1#proof'), 'after red then green the proof item is gone', 'items=' + q.items.length)
+const pf = JSON.parse(readFileSync(path.join(app, 'proofs.json'), 'utf8'))
+ok(Boolean(pf.checks['green1.mjs']?.provedAt), 'and proofs.json marks it proved', String(pf.checks['green1.mjs']?.provedAt))
 
 rmSync(app, { recursive: true, force: true })
 console.log('')

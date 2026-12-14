@@ -14,6 +14,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readFirst } from './lists.mjs'
+import { proofsFile, readProofs } from './proofs.mjs'
 
 // A check prints either ❌ (the gate's own mark) or RED (the style every app
 // check uses); both carry `— expected <x>, got <y>` and both must reach the page.
@@ -41,7 +42,7 @@ export const allRows = (root, cfg) => {
 
 // One item per red line. Priority: 1 when a row that claims REAL rides on it,
 // 2 when any row does, 3 when nothing in the lists names the check.
-export function itemsFrom({ rows = [], report = null } = {}) {
+export function itemsFrom({ rows = [], report = null, proofs = null } = {}) {
   const riders = new Map()
   for (const row of rows) {
     const m = String(row?.check ?? '') + ' ' + String(row?.proven ?? '')
@@ -91,6 +92,25 @@ export function itemsFrom({ rows = [], report = null } = {}) {
     })
   }
 
+  // A check that is green but has never been red proves nothing yet. It is
+  // queued so a Bot breaks the rule on purpose once and watches the check
+  // catch it — after that first red the row can turn REAL.
+  for (const check of report?.checks ?? []) {
+    if (check.verdict !== 'GREEN') continue
+    if (proofs?.checks?.[check.file]?.firstRed) continue
+    const ride = riders.get(check.file) ?? []
+    items.push({
+      id: check.file.replace(/\.mjs$/, '') + '#proof',
+      check: check.file,
+      rule: 'proof needed — ' + check.file + ' is green but has never been seen red',
+      expected: 'the check fails when the rule is broken, then passes when it is restored',
+      got: 'green in every run so far',
+      rows: ride.map((r) => r.id),
+      priority: ride.length ? 2 : 3,
+      proof: 'break the rule on purpose (throwaway only), then ' + runnerCommand() + ' ' + check.file,
+    })
+  }
+
   return items.sort((a, b) => a.priority - b.priority || a.check.localeCompare(b.check) || a.id.localeCompare(b.id))
 }
 
@@ -114,7 +134,8 @@ export function renderQueue({ app, at, items }) {
 }
 
 export function writeQueue(root, cfg, report, rows) {
-  const items = itemsFrom({ rows, report })
+  const proofs = readProofs(proofsFile(cfg, root))
+  const items = itemsFrom({ rows, report, proofs })
   const at = report?.at ?? new Date().toISOString()
   const paths = queuePaths(root, cfg)
   // Memory: an item that comes back looks the same, so the queue carries its

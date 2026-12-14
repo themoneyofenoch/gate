@@ -73,6 +73,8 @@ It also walks the app's source. A screen with controls and no row fails, so a ne
 
 A dead row is work too: a row whose verdict is `FAKE` is queued with the target from its own `expected` field, first in line, so a control that promises nothing does not wait for a check to fail.
 
+A check that is green but has never been seen red is queued too: `proof needed — <check>.mjs is green but has never been seen red`. Its `prove:` line says to break the rule on purpose (throwaway only), run the check, and restore it — after that first red the item leaves and the row can turn `REAL`. A check proved this way drops the item on the next run.
+
 Every item carries a `prove:` line. For a red check it is the command to run that check alone; for a dead row it names the check file to write and says it must fail before the fix. A Bot follows the line instead of guessing which command to run.
 
 An item also remembers: the day it first went red, and how many runs it has stayed red (`since 2026-12-13 · red in 4 run(s)`). A repeat offender shows its count instead of looking new every morning.
