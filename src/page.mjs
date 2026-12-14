@@ -158,10 +158,11 @@ input{flex:1 1 240px;padding:11px 14px;border:0;border-radius:12px;background:va
 .m{display:grid;grid-template-columns:110px 1fr;gap:10px;font-size:13px;color:var(--body);padding:2px 0;word-break:break-word}.m span{color:var(--grey)}
 .v{margin-top:8px;font-size:13px;color:var(--grey)}.v b{color:var(--ink)}.foot{margin-top:40px;color:var(--body);font-size:13px}.hidden{display:none!important}
 </style></head><body><div class="wrap"><h1>${esc(cfg.app)} — the Gate</h1>
+<p class="sub" id="built">built ${esc(new Date().toISOString().slice(0, 16).replace('T', ' '))} UTC</p>
 <p class="sub">Every button, every rule and every system in this app, with what enforces it and what proves it. A row is REAL only when its check was green in the last run and had been seen red once before that. Green today but never seen red stays \u201cnever tried\u201d — a green line that has never gone red proves nothing.</p>
 <div class="counts"><div class="box"><b>${rows.length}</b><span>entries</span></div><div class="box good"><b>${count('REAL')}</b><span>real</span></div><div class="box bad"><b>${count('FAKE')}</b><span>dead behind</span></div><div class="box"><b>${count('UNTESTED')}</b><span>never tried</span></div><div class="box"><b>${greenOnly}</b><span>green today, not proved</span></div></div>
 ${run}
-<div class="controls"><button class="vf tab sel" data-tab="rows">buttons</button><button class="vf tab" data-tab="todo">to do (${qItems.length})</button><button class="vf tab" data-tab="done">done (${provedList.length})</button><input id="q" placeholder="search a button, a rule, a route…"><button class="vf" data-v="">all</button><button class="vf" data-v="REAL">real</button><button class="vf" data-v="FAKE">dead</button><button class="vf" data-v="UNTESTED">never tried</button></div>
+<div class="controls"><button class="vf" id="refresh" title="reload this file from disk">⟳ refresh</button><button class="vf tab sel" data-tab="rows">buttons</button><button class="vf tab" data-tab="todo">to do (${qItems.length})</button><button class="vf tab" data-tab="done">done (${provedList.length})</button><input id="q" placeholder="search a button, a rule, a route…"><button class="vf" data-v="">all</button><button class="vf" data-v="REAL">real</button><button class="vf" data-v="FAKE">dead</button><button class="vf" data-v="UNTESTED">never tried</button></div>
 <div id="pane-rows">${cards}</div>
 <div id="pane-todo" class="hidden"><h2>To do — the queue, top first</h2><p class="fc">Each line is what must become true. The top one is the next piece of work.</p>${todo}</div>
 <div id="pane-done" class="hidden"><h2>Done — seen red, then green</h2><p class="fc">A check is only ever counted here after it has failed once.</p>${done}</div>
@@ -169,8 +170,14 @@ ${run}
 <script>const q=document.getElementById('q');let vf='';
 function apply(){const t=q.value.toLowerCase();document.querySelectorAll('.row').forEach(r=>{const okV=!vf||r.classList.contains(vf.toLowerCase());const okT=!t||r.textContent.toLowerCase().includes(t);r.classList.toggle('hidden',!(okV&&okT))});document.querySelectorAll('.face').forEach(s=>{s.classList.toggle('hidden',![...s.querySelectorAll('.row')].some(r=>!r.classList.contains('hidden')))})}
 q.addEventListener('input',apply);document.querySelectorAll('.vf').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.vf').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');vf=b.dataset.v;apply()}));
+document.getElementById('refresh').addEventListener('click',()=>{
+  const u=new URL(location.href); u.searchParams.set('v',Date.now()); location.replace(u.toString());
+});
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{
-  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');
+  document.getElementById('refresh').addEventListener('click',()=>{
+  const u=new URL(location.href); u.searchParams.set('v',Date.now()); location.replace(u.toString());
+});
+document.querySelectorAll('.tab').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');
   const t=b.dataset.tab;
   for (const pane of ['rows','todo','done']) document.getElementById('pane-'+pane).classList.toggle('hidden',pane!==t);
 }));
