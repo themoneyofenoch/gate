@@ -106,6 +106,17 @@ expectRed(
   'which is not in checks',
 )
 expectRed('a rule with no route', { ...good(), rules: [{ id: 'r2', face: 'action' }] }, 'missing route')
+expectRed(
+  'a dead row that does not say what should be true',
+  { ...good(), actions: [{ id: 'z', name: 'x', face: 'action', verdict: 'FAKE' }] },
+  'does not say what should be true',
+)
+writeLists({
+  ...good(),
+  actions: [{ id: 'z', name: 'x', face: 'action', verdict: 'FAKE', expected: 'the switch saves' }],
+})
+r = lint()
+ok(r.status === 0, 'a dead row with an expected passes', 'exit=' + r.status)
 writeLists(good(), { actions: '[' })
 r = lint()
 ok(r.status === 1 && r.stdout.includes('is not valid JSON'), 'a list that is not JSON is named')

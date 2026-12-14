@@ -145,6 +145,22 @@ ok(deadItem.runs === 1, 'a new dead row starts at one run', 'runs=' + deadItem.r
 const deadTop = queueCmd('top')
 ok(deadTop.stdout.includes('Hide Age'), 'top hands a dead row to a Bot', deadTop.stdout.trim())
 
+// a check in the app's RED style reaches the queue with its target
+writeFileSync(
+  path.join(app, 'checks/redstyle.mjs'),
+  ["console.log('RED block broke — expected 403 blocked, got 201 created')", 'process.exit(1)', ''].join('\n'),
+)
+r = run('redstyle')
+q = queue()
+const redStyleItem = q.items.find((i) => i.check === 'redstyle.mjs') ?? {}
+ok(redStyleItem.rule === 'block broke', 'a RED line becomes an item like a ❌ line', redStyleItem.rule)
+ok(
+  redStyleItem.expected === '403 blocked' && redStyleItem.got === '201 created',
+  'the RED line carries its target and what came back',
+  redStyleItem.expected + ' / ' + redStyleItem.got,
+)
+ok(String(redStyleItem.proof).includes('runner.mjs redstyle.mjs'), 'the RED item says how to prove it', redStyleItem.proof)
+
 rmSync(app, { recursive: true, force: true })
 console.log('')
 console.log(fails ? 'QUEUE TEST: RED — ' + fails + ' failed' : 'QUEUE TEST: GREEN — every red becomes work')
