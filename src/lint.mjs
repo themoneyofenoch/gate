@@ -85,6 +85,9 @@ for (const [name, file] of LISTS) {
     if (checkedBy && !checkFiles.has(checkedBy)) {
       red(name, id, 'names ' + checkedBy + ', which is not in ' + checkDirLabel)
     }
+    if (row?.verdict === 'FAKE' && !String(row?.expected ?? '').trim()) {
+      red(name, id, 'is dead and does not say what should be true — add an expected')
+    }
     if (row?.verdict === 'REAL') {
       if (!checkedBy) red(name, id, 'says REAL with no check named')
       else if (!proofs.checks[checkedBy]?.provedAt) {
