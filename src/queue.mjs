@@ -15,7 +15,9 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readFirst } from './lists.mjs'
 
-const RED_LINE = /^❌\s+(.*?)\s+—\s+expected\s+(.*?),\s+got\s+(.*)$/
+// A check prints either ❌ (the gate's own mark) or RED (the style every app
+// check uses); both carry `— expected <x>, got <y>` and both must reach the page.
+const RED_LINE = /^(?:❌|RED)\s+(.*?)\s+—\s+expected\s+(.*?),\s+got\s+(.*)$/
 const NAMED_CHECK = /([A-Za-z0-9._-]+\.mjs)/
 
 // The command a Bot runs to prove one check, written from the app root.
